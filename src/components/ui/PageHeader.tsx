@@ -6,7 +6,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
   return (
-    <div className="mb-8 flex items-end justify-between gap-4 animate-fade-in">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-[34px] font-semibold leading-tight tracking-tight text-[var(--label)]">
           {title}
@@ -22,8 +22,8 @@ export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2 px-1 text-[13px] font-medium uppercase tracking-wide text-[var(--label-secondary)]">
+    <h2 className="mb-2 px-1 text-[13px] font-medium text-[var(--label-secondary)]">
       {children}
-    </p>
+    </h2>
   )
 }

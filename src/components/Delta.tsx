@@ -8,7 +8,7 @@ export function Delta({
   size?: 'xs' | 'sm'
 }) {
   const diff = actual - planned
-  if (diff === 0) return <span className="text-[var(--label-tertiary)]">—</span>
+  if (diff === 0) return <span className="text-[var(--label-secondary)]">0h</span>
   const sign = diff > 0 ? '+' : ''
   const sizeClass = size === 'sm' ? 'text-[15px]' : 'text-[13px]'
   const color =

@@ -1,61 +1,43 @@
+import { getWeek as ensureWeek, sumHours } from '../state'
 import type { AppState, DashboardInsight, TrendRow } from '../types'
 import { getRecentWeekStarts } from './trends'
-
-function ensureWeek(state: AppState, weekStart: string) {
-  return state.weeks[weekStart] ?? { planned: {}, actual: {} }
-}
+import { getWeekStart, shiftWeek } from './week'
 
 function roundHalf(n: number): number {
   return Math.round(n * 2) / 2
 }
 
-export function computeOptimizationScore(
-  state: AppState,
-  weekStart: string,
-  discretionaryHours: number,
-): number | null {
-  if (state.interests.length === 0 || discretionaryHours === 0) return null
-  const data = ensureWeek(state, weekStart)
-  const actualTotal = state.interests.reduce(
-    (s, i) => s + (data.actual[i.id] ?? 0),
+/**
+ * How closely the week followed its plan, 0 to 100: the share of planned or
+ * logged hours that went where they were planned. `null` until both exist.
+ */
+export function computePlanMatch(state: AppState, weekStart: string): number | null {
+  const { planned, actual } = ensureWeek(state, weekStart)
+  const larger = Math.max(sumHours(state, planned), sumHours(state, actual))
+  if (sumHours(state, planned) === 0 || sumHours(state, actual) === 0) return null
+
+  const matched = state.interests.reduce(
+    (sum, i) => sum + Math.min(planned[i.id] ?? 0, actual[i.id] ?? 0),
     0,
   )
-  if (actualTotal === 0) return null
-
-  const totalDelta = state.interests.reduce((s, i) => {
-    const planned = data.planned[i.id] ?? 0
-    const actual = data.actual[i.id] ?? 0
-    return s + Math.abs(actual - planned)
-  }, 0)
-
-  return Math.max(0, Math.round(100 - (totalDelta / discretionaryHours) * 100))
+  return Math.round((matched / larger) * 100)
 }
 
-export function computeTrends(
-  state: AppState,
-  endWeek: string,
-  weekCount = 4,
-): TrendRow[] {
+/**
+ * Averages over the logged weeks among the last `weekCount`. A week with nothing
+ * logged is missing data, not a week of zero hours, so it is left out.
+ */
+export function computeTrends(state: AppState, endWeek: string, weekCount = 4): TrendRow[] {
   const weeks = getRecentWeekStarts(endWeek, weekCount)
+    .map((week) => ensureWeek(state, week))
+    .filter((week) => sumHours(state, week.actual) > 0)
+  const count = Math.max(1, weeks.length)
 
   return state.interests.map((interest) => {
-    let plannedSum = 0
-    let actualSum = 0
-    const weeklyActuals: number[] = []
-    let underWeeks = 0
-
-    for (const week of weeks) {
-      const data = ensureWeek(state, week)
-      const planned = data.planned[interest.id] ?? 0
-      const actual = data.actual[interest.id] ?? 0
-      plannedSum += planned
-      actualSum += actual
-      weeklyActuals.push(actual)
-      if (planned > 0 && actual < planned) underWeeks++
-    }
-
-    const avgPlanned = roundHalf(plannedSum / weekCount)
-    const avgActual = roundHalf(actualSum / weekCount)
+    const planned = weeks.map((w) => w.planned[interest.id] ?? 0)
+    const actual = weeks.map((w) => w.actual[interest.id] ?? 0)
+    const avgPlanned = roundHalf(planned.reduce((a, b) => a + b, 0) / count)
+    const avgActual = roundHalf(actual.reduce((a, b) => a + b, 0) / count)
 
     return {
       interestId: interest.id,
@@ -63,9 +45,10 @@ export function computeTrends(
       color: interest.color,
       avgPlanned,
       avgActual,
-      avgDelta: roundHalf(avgActual - avgPlanned),
-      weeklyActuals,
-      chronicUnder: underWeeks >= 3 && avgPlanned > 0,
+      avgDelta: avgActual - avgPlanned,
+      weeklyActuals: actual,
+      loggedWeeks: weeks.length,
+      chronicUnder: planned.filter((p, i) => p > 0 && actual[i] < p).length >= 3,
     }
   })
 }
@@ -96,18 +79,24 @@ export function getWeeklyHighlights(
 export function getDashboardInsights(
   state: AppState,
   weekStart: string,
-  discretionaryHours: number,
+  freeHours: number,
   plannedTotal: number,
 ): DashboardInsight[] {
   const insights: DashboardInsight[] = []
   const data = ensureWeek(state, weekStart)
-  const trends = computeTrends(state, weekStart, 4)
+  // The running week is unfinished, so it cannot count as a missed plan yet.
+  const isRunning = weekStart >= getWeekStart()
+  const trends = computeTrends(state, isRunning ? shiftWeek(weekStart, -1) : weekStart, 4)
+  const open = freeHours - plannedTotal
 
-  if (discretionaryHours - plannedTotal > 0) {
+  if (open !== 0) {
     insights.push({
       type: 'unallocated',
       interestName: '',
-      message: `${discretionaryHours - plannedTotal}h still unallocated this week`,
+      message:
+        open > 0
+          ? `${open}h of your free time has no plan yet`
+          : `The plan is ${-open}h more than your free time`,
     })
   }
 
@@ -115,7 +104,7 @@ export function getDashboardInsights(
     insights.push({
       type: 'under',
       interestName: row.name,
-      message: `${row.name} has been under plan for 3+ weeks`,
+      message: `${row.name} got less time than planned in at least 3 of the last 4 weeks. Plan fewer hours, or make room for it.`,
     })
   }
 
@@ -133,11 +122,11 @@ export function getDashboardInsights(
   }
 
   const highlights = getWeeklyHighlights(state, weekStart)
-  if (highlights.under) {
+  if (highlights.under && !isRunning && sumHours(state, data.actual) > 0) {
     insights.push({
       type: 'under',
       interestName: highlights.under.name,
-      message: `${highlights.under.name} is ${Math.abs(highlights.under.delta)}h below plan`,
+      message: `${highlights.under.name} is ${Math.abs(highlights.under.delta)}h short of its plan`,
     })
   }
 

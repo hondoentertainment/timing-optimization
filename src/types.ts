@@ -22,6 +22,8 @@ export interface AppState {
   settings: Settings
   interests: Interest[]
   weeks: Record<string, WeekData>
+  /** The interest being timed now, if any. */
+  timer?: { interestId: string; startedAt: number }
 }
 
 export type View = 'home' | 'plan' | 'track' | 'review' | 'interests' | 'settings'
@@ -34,6 +36,8 @@ export interface TrendRow {
   avgActual: number
   avgDelta: number
   weeklyActuals: number[]
+  /** How many of the weeks had any hours logged. */
+  loggedWeeks: number
   chronicUnder: boolean
 }
 

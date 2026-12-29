@@ -1,12 +1,20 @@
 import type { AppStore } from '../hooks/useAppStore'
-import { formatWeekLabel } from '../utils/week'
+import type { View } from '../types'
+import { formatWeekLabel, getWeekStart } from '../utils/week'
 import { Delta } from './Delta'
 import { HourSlider } from './ui/HourSlider'
 import { WeekSelector } from './WeekSelector'
+import { Button } from './ui/Button'
 import { Card } from './ui/Card'
 import { PageHeader, SectionLabel } from './ui/PageHeader'
 
-export function TrackView({ store }: { store: AppStore }) {
+export function TrackView({
+  store,
+  onNavigate,
+}: {
+  store: AppStore
+  onNavigate: (view: View) => void
+}) {
   const {
     state,
     currentWeek,
@@ -15,16 +23,19 @@ export function TrackView({ store }: { store: AppStore }) {
     weekData,
     plannedTotal,
     actualTotal,
-    discretionaryHours,
+    freeHours,
     setActual,
-    setWeekNotes,
+    startTimer,
+    setNotes,
   } = store
+
+  const isThisWeek = currentWeek === getWeekStart()
 
   return (
     <div className="animate-fade-in space-y-8">
       <PageHeader
         title="Track"
-        subtitle={`${formatWeekLabel(currentWeek)} · log reality`}
+        subtitle={formatWeekLabel(currentWeek)}
         action={
           <WeekSelector
             weekStart={currentWeek}
@@ -37,8 +48,11 @@ export function TrackView({ store }: { store: AppStore }) {
       {state.interests.length === 0 ? (
         <Card className="p-6">
           <p className="text-[15px] text-[var(--label-secondary)]">
-            Add interests first, then log your actual hours here.
+            Add interests first, then log the hours you spend on them here.
           </p>
+          <Button variant="primary" className="mt-4" onClick={() => onNavigate('interests')}>
+            Add your interests
+          </Button>
         </Card>
       ) : (
         <>
@@ -60,18 +74,28 @@ export function TrackView({ store }: { store: AppStore }) {
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-3 text-[13px] tabular-nums">
-                      <span className="text-[var(--label-tertiary)]">plan {planned}h</span>
+                      <span className="text-[var(--label-secondary)]">plan {planned}h</span>
                       <Delta planned={planned} actual={actual} />
                       {goal > 0 && actual >= goal && (
-                        <span className="text-[var(--success)]">✓ goal</span>
+                        <span className="text-[var(--success)]">goal met</span>
+                      )}
+                      {isThisWeek && state.timer?.interestId !== interest.id && (
+                        <Button
+                          size="sm"
+                          aria-label={`Start timing ${interest.name}`}
+                          onClick={() => startTimer(interest.id)}
+                        >
+                          Start
+                        </Button>
                       )}
                     </div>
                   </div>
                   <HourSlider
                     value={actual}
                     onChange={(h) => setActual(interest.id, h)}
-                    max={discretionaryHours}
+                    max={freeHours}
                     color={interest.color}
+                    label={`Logged hours for ${interest.name}`}
                   />
                 </div>
               )
@@ -79,29 +103,30 @@ export function TrackView({ store }: { store: AppStore }) {
           </Card>
 
           <Card className="p-4">
-            <div className="flex items-center justify-between text-[15px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
               <span className="font-medium text-[var(--label)]">Total</span>
-              <div className="flex items-center gap-4 tabular-nums">
-                <span className="text-[var(--label-secondary)]">{plannedTotal}h plan</span>
-                <span className="font-semibold text-[var(--label)]">{actualTotal}h actual</span>
+              <div className="flex items-center gap-3 tabular-nums">
+                <span className="text-[var(--label-secondary)]">{plannedTotal}h planned</span>
+                <span className="font-semibold text-[var(--label)]">{actualTotal}h logged</span>
                 <Delta planned={plannedTotal} actual={actualTotal} size="sm" />
               </div>
             </div>
             <p className="mt-2 text-[13px] text-[var(--label-secondary)]">
-              of {discretionaryHours}h discretionary
+              of {freeHours}h free
             </p>
           </Card>
         </>
       )}
 
       <div>
-        <SectionLabel>Week notes</SectionLabel>
+        <SectionLabel>Notes</SectionLabel>
         <Card className="mt-2 p-4">
           <textarea
             id="week-notes"
+            aria-label="Notes for this week"
             value={weekData.notes ?? ''}
-            onChange={(e) => setWeekNotes(e.target.value)}
-            placeholder="Travel week, lower gym hours…"
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="What made this week different?"
             rows={3}
             className="w-full resize-none bg-transparent text-[15px] leading-relaxed text-[var(--label)] outline-none placeholder:text-[var(--label-tertiary)]"
           />

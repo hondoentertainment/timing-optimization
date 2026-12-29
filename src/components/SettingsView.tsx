@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react'
 import { TOTAL_WEEKLY_HOURS } from '../types'
-import { exportState } from '../storage'
+import { exportState, importState } from '../storage'
+import { clampHours } from '../state'
 import type { AppStore } from '../hooks/useAppStore'
+import { getToday } from '../utils/week'
 import { Button } from './ui/Button'
 import { Card } from './ui/Card'
 import { PageHeader, SectionLabel } from './ui/PageHeader'
 
 export function SettingsView({ store }: { store: AppStore }) {
-  const { state, discretionaryHours, updateSettings, replaceState, importState } =
+  const { state, freeHours, updateSettings, replaceState } =
     store
   const fileRef = useRef<HTMLInputElement>(null)
   const [importMessage, setImportMessage] = useState<string | null>(null)
@@ -17,7 +19,7 @@ export function SettingsView({ store }: { store: AppStore }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `168-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `168-backup-${getToday()}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -33,7 +35,7 @@ export function SettingsView({ store }: { store: AppStore }) {
         replaceState(result.state)
         setImportMessage('Backup restored')
       }
-      setTimeout(() => setImportMessage(null), 3000)
+      setTimeout(() => setImportMessage(null), 5000)
     }
     reader.readAsText(file)
   }
@@ -42,11 +44,11 @@ export function SettingsView({ store }: { store: AppStore }) {
     <div className="animate-fade-in space-y-8">
       <PageHeader
         title="Settings"
-        subtitle="Fixed blocks and data management"
+        subtitle="Sleep, work and backups"
       />
 
       <div>
-        <SectionLabel>Fixed weekly blocks</SectionLabel>
+        <SectionLabel>Taken every week</SectionLabel>
         <Card className="mt-2 overflow-hidden divide-y divide-[var(--separator)]">
           <SettingRow
             label="Sleep"
@@ -62,18 +64,26 @@ export function SettingsView({ store }: { store: AppStore }) {
           />
         </Card>
         <p className="mt-3 px-1 text-[13px] tabular-nums text-[var(--label-secondary)]">
-          {TOTAL_WEEKLY_HOURS}h total · {state.settings.sleepHours + state.settings.workHours}h fixed ·{' '}
-          {discretionaryHours}h discretionary
+          {TOTAL_WEEKLY_HOURS}h in a week · {state.settings.sleepHours + state.settings.workHours}h taken ·{' '}
+          {freeHours}h free
         </p>
+        {state.settings.sleepHours + state.settings.workHours > TOTAL_WEEKLY_HOURS && (
+          <p className="mt-1 px-1 text-[13px] text-[var(--danger)]">
+            Sleep and work add up to more hours than a week has.
+          </p>
+        )}
       </div>
 
       <div>
         <SectionLabel>Backup</SectionLabel>
         <Card className="mt-2 p-4">
+          <p className="mb-3 text-[15px] text-[var(--label-secondary)]">
+            Your data is only in this browser. A backup file lets you move it or get it back.
+          </p>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={handleExport}>Export JSON</Button>
+            <Button onClick={handleExport}>Save a backup</Button>
             <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-              Import JSON
+              Restore a backup
             </Button>
           </div>
           {importMessage && (
@@ -93,14 +103,14 @@ export function SettingsView({ store }: { store: AppStore }) {
         </Card>
       </div>
 
-      <div>
+      <div className="hidden md:block">
         <SectionLabel>Keyboard shortcuts</SectionLabel>
         <Card className="mt-2 overflow-hidden divide-y divide-[var(--separator)]">
           {[
             ['1 – 6', 'Switch sections'],
-            ['← →', 'Change week'],
-            ['/', 'Focus add interest'],
-            ['T', 'Jump to this week'],
+            ['← →', 'Previous or next week'],
+            ['/', 'Add an interest'],
+            ['T', 'Go to this week'],
           ].map(([key, desc]) => (
             <div key={key} className="flex items-center justify-between px-4 py-3">
               <span className="text-[15px] text-[var(--label)]">{desc}</span>
@@ -134,13 +144,14 @@ function SettingRow({
       </div>
       <input
         type="number"
+        aria-label={`${label}, hours per week`}
         min={0}
         max={168}
         step={0.5}
         value={value || ''}
         onChange={(e) => {
           const n = parseFloat(e.target.value)
-          onChange(Number.isNaN(n) ? 0 : n)
+          onChange(clampHours(n))
         }}
         className="w-16 rounded-lg bg-[var(--fill-secondary)] px-2 py-1.5 text-right text-[15px] font-semibold tabular-nums outline-none focus:ring-2 focus:ring-[var(--accent-soft)]"
       />

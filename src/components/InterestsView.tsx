@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { clampHours } from '../state'
 import type { AppStore } from '../hooks/useAppStore'
 import { AddInterestPanel } from './AddInterestPanel'
 import { Button } from './ui/Button'
@@ -11,9 +12,8 @@ export function InterestsView({ store }: { store: AppStore }) {
     state,
     addInterest,
     renameInterest,
-    setInterestColor,
-    setInterestGoal,
-    reorderInterest,
+    updateInterest,
+    moveInterest,
     removeInterest,
   } = store
   const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null)
@@ -39,6 +39,12 @@ export function InterestsView({ store }: { store: AppStore }) {
     requestAnimationFrame(() => editRef.current?.focus())
   }
 
+  function handleRemove(id: string, name: string) {
+    if (window.confirm(`Remove ${name} and every hour planned or logged for it?`)) {
+      removeInterest(id)
+    }
+  }
+
   function commitEdit() {
     if (!editingId) return
     const result = renameInterest(editingId, editName)
@@ -55,7 +61,7 @@ export function InterestsView({ store }: { store: AppStore }) {
     <div className="animate-fade-in space-y-8">
       <PageHeader
         title="Interests"
-        subtitle="Specific activities you optimize time for"
+        subtitle="What you want your free time to go to"
       />
 
       <Card className="p-5">
@@ -71,7 +77,7 @@ export function InterestsView({ store }: { store: AppStore }) {
         </p>
       ) : (
         <div>
-          <SectionLabel>{state.interests.length} interests</SectionLabel>
+          <SectionLabel>{state.interests.length} {state.interests.length === 1 ? 'interest' : 'interests'}</SectionLabel>
           <Card className="mt-2 overflow-hidden">
             {state.interests.map((interest, index) => (
               <div key={interest.id}>
@@ -133,32 +139,32 @@ export function InterestsView({ store }: { store: AppStore }) {
                         <p className="mb-2 text-[13px] font-medium text-[var(--label-secondary)]">Color</p>
                         <ColorPicker
                           value={interest.color}
-                          onChange={(c) => setInterestColor(interest.id, c)}
+                          onChange={(c) => updateInterest(interest.id, { color: c })}
                         />
                       </div>
                       <div className="flex items-center justify-between">
                         <p className="text-[13px] font-medium text-[var(--label-secondary)]">Weekly goal</p>
                         <input
                           type="number"
+                          aria-label={`Weekly goal for ${interest.name}, in hours`}
                           min={0}
                           step={0.5}
-                          value={interest.goalHours ?? ''}
-                          placeholder="—"
+                          value={interest.goalHours || ''}
+                          placeholder="0"
                           onChange={(e) =>
-                            setInterestGoal(
-                              interest.id,
-                              parseFloat(e.target.value) || 0,
-                            )
+                            updateInterest(interest.id, {
+                              goalHours: clampHours(parseFloat(e.target.value)),
+                            })
                           }
                           className="w-16 rounded-lg bg-[var(--bg-elevated)] px-2 py-1.5 text-right text-[15px] font-medium tabular-nums outline-none"
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           size="sm"
                           variant="secondary"
                           disabled={index === 0}
-                          onClick={() => reorderInterest(interest.id, 'up')}
+                          onClick={() => moveInterest(interest.id, 'up')}
                         >
                           Move up
                         </Button>
@@ -166,7 +172,7 @@ export function InterestsView({ store }: { store: AppStore }) {
                           size="sm"
                           variant="secondary"
                           disabled={index === state.interests.length - 1}
-                          onClick={() => reorderInterest(interest.id, 'down')}
+                          onClick={() => moveInterest(interest.id, 'down')}
                         >
                           Move down
                         </Button>
@@ -181,7 +187,7 @@ export function InterestsView({ store }: { store: AppStore }) {
                           size="sm"
                           variant="destructive"
                           className="ml-auto"
-                          onClick={() => removeInterest(interest.id)}
+                          onClick={() => handleRemove(interest.id, interest.name)}
                         >
                           Remove
                         </Button>

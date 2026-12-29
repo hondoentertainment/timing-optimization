@@ -4,7 +4,7 @@ interface ProgressBarProps {
 }
 
 export function ProgressBar({ segments, total }: ProgressBarProps) {
-  const used = segments.reduce((s, seg) => s + seg.hours, 0)
+  const used = segments.reduce((s, seg) => s + (seg.label === 'Open' ? 0 : seg.hours), 0)
 
   return (
     <div>
@@ -24,7 +24,7 @@ export function ProgressBar({ segments, total }: ProgressBarProps) {
         )}
       </div>
       <p className="mt-2.5 text-[13px] tabular-nums text-[var(--label-secondary)]">
-        {used} of {total} hours allocated
+        {used} of {total} hours planned
       </p>
     </div>
   )

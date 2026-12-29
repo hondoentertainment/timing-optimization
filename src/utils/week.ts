@@ -28,3 +28,15 @@ export function shiftWeek(weekStart: string, delta: number): string {
   d.setDate(d.getDate() + delta * 7)
   return toDateString(d)
 }
+
+/** `3725000` milliseconds becomes `1:02:05`. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
+}
+
+/** Today's date where the person is, as `YYYY-MM-DD`. */
+export function getToday(date = new Date()): string {
+  return toDateString(date)
+}

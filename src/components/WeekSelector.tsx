@@ -1,4 +1,4 @@
-import { getWeekStart, shiftWeek } from '../utils/week'
+import { formatWeekLabel, getWeekStart, shiftWeek } from '../utils/week'
 
 interface WeekSelectorProps {
   weekStart: string
@@ -10,7 +10,7 @@ export function WeekSelector({ weekStart, onChange, onToday }: WeekSelectorProps
   const isCurrentWeek = weekStart === getWeekStart()
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
       <div className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--fill-secondary)] p-1">
         <button
           type="button"
@@ -21,7 +21,7 @@ export function WeekSelector({ weekStart, onChange, onToday }: WeekSelectorProps
           ‹
         </button>
         <span className="min-w-[148px] px-2 text-center text-[15px] font-medium tabular-nums text-[var(--label)]">
-          {formatWeekShort(weekStart)}
+          {formatWeekLabel(weekStart)}
         </span>
         <button
           type="button"
@@ -38,18 +38,9 @@ export function WeekSelector({ weekStart, onChange, onToday }: WeekSelectorProps
           onClick={onToday}
           className="text-[15px] font-medium text-[var(--accent)] transition-opacity hover:opacity-80"
         >
-          Today
+          This week
         </button>
       )}
     </div>
   )
-}
-
-function formatWeekShort(weekStart: string): string {
-  const start = new Date(weekStart + 'T12:00:00')
-  const end = new Date(start)
-  end.setDate(end.getDate() + 6)
-  const fmt = (d: Date) =>
-    d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  return `${fmt(start)} – ${fmt(end)}`
 }
