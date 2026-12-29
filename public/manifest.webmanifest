@@ -1,11 +1,11 @@
 {
-  "name": "168 — Time Optimizer",
+  "name": "168: weekly time planner",
   "short_name": "168",
-  "description": "Allocate 168 hours every week across your interests.",
+  "description": "Plan the 168 hours of your week, log where they go, and see the difference.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f2f2f7",
-  "theme_color": "#007aff",
+  "theme_color": "#0066d6",
   "icons": [
     {
       "src": "/favicon.svg",

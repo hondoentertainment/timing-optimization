@@ -23,7 +23,7 @@ function isDuplicate(name: string, existing: string[]) {
 export function AddInterestPanel({
   existingNames,
   onAdd,
-  autoFocus = true,
+  autoFocus = false,
   showSuggestions = true,
 }: AddInterestPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -81,6 +81,7 @@ export function AddInterestPanel({
             ref={inputRef}
             id="add-interest-input"
             type="text"
+            aria-label="New interest"
             value={name}
             onChange={(e) => {
               setName(e.target.value)

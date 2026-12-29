@@ -18,21 +18,20 @@ function isEditableTarget(target: EventTarget | null) {
 }
 
 interface UseKeyboardShortcutsProps {
-  view: View
   setView: (view: View) => void
   currentWeek: string
   setCurrentWeek: (week: string) => void
 }
 
 export function useKeyboardShortcuts({
-  view,
   setView,
   currentWeek,
   setCurrentWeek,
 }: UseKeyboardShortcutsProps) {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (isEditableTarget(e.target)) return
+      // Leave browser shortcuts such as Alt+Left and Ctrl+1 alone.
+      if (e.ctrlKey || e.metaKey || e.altKey || isEditableTarget(e.target)) return
 
       if (e.key in VIEW_KEYS) {
         e.preventDefault()
@@ -69,5 +68,5 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [view, setView, currentWeek, setCurrentWeek])
+  }, [setView, currentWeek, setCurrentWeek])
 }

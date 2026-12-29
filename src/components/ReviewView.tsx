@@ -1,19 +1,27 @@
 import { useState } from 'react'
 import type { AppStore } from '../hooks/useAppStore'
 import {
-  computeOptimizationScore,
+  computePlanMatch,
   computeTrends,
   getWeeklyHighlights,
 } from '../utils/summary'
+import type { View } from '../types'
 import { formatWeekLabel } from '../utils/week'
 import { Delta } from './Delta'
 import { WeekSelector } from './WeekSelector'
 import { BalanceRing } from './ui/BalanceRing'
+import { Button } from './ui/Button'
 import { Card, CardDivider, CardRow } from './ui/Card'
 import { PageHeader, SectionLabel } from './ui/PageHeader'
 import { Sparkline } from './ui/Sparkline'
 
-export function ReviewView({ store }: { store: AppStore }) {
+export function ReviewView({
+  store,
+  onNavigate,
+}: {
+  store: AppStore
+  onNavigate: (view: View) => void
+}) {
   const {
     state,
     currentWeek,
@@ -22,13 +30,12 @@ export function ReviewView({ store }: { store: AppStore }) {
     weekData,
     plannedTotal,
     actualTotal,
-    discretionaryHours,
   } = store
 
   const [trendWeeks, setTrendWeeks] = useState<4 | 8 | 12>(4)
   const highlights = getWeeklyHighlights(state, currentWeek)
   const trends = computeTrends(state, currentWeek, trendWeeks)
-  const score = computeOptimizationScore(state, currentWeek, discretionaryHours)
+  const score = computePlanMatch(state, currentWeek)
 
   const rows = state.interests
     .map((interest) => {
@@ -41,7 +48,7 @@ export function ReviewView({ store }: { store: AppStore }) {
   return (
     <div className="animate-fade-in space-y-8">
       <PageHeader
-        title="Insights"
+        title="Review"
         subtitle={formatWeekLabel(currentWeek)}
         action={
           <WeekSelector
@@ -55,19 +62,22 @@ export function ReviewView({ store }: { store: AppStore }) {
       {state.interests.length === 0 ? (
         <Card className="p-6">
           <p className="text-[15px] text-[var(--label-secondary)]">
-            Add interests and log hours to unlock insights.
+            Add interests and log some hours to see how the week went.
           </p>
+          <Button variant="primary" className="mt-4" onClick={() => onNavigate('interests')}>
+            Add your interests
+          </Button>
         </Card>
       ) : (
         <>
-          <div className="grid gap-6 md:grid-cols-[auto_1fr]">
+          <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)]">
             {score !== null && (
               <Card className="flex flex-col items-center justify-center p-6">
                 <BalanceRing
                   value={score}
                   max={100}
                   label={`${score}%`}
-                  sublabel="optimization"
+                  sublabel="to plan"
                   size={140}
                   color={score >= 80 ? 'var(--success)' : score >= 50 ? 'var(--accent)' : 'var(--warning)'}
                 />
@@ -82,11 +92,11 @@ export function ReviewView({ store }: { store: AppStore }) {
                   <p className="mt-1 text-[22px] font-semibold tabular-nums">{plannedTotal}h</p>
                 </div>
                 <div>
-                  <p className="text-[13px] text-[var(--label-secondary)]">Actual</p>
+                  <p className="text-[13px] text-[var(--label-secondary)]">Logged</p>
                   <p className="mt-1 text-[22px] font-semibold tabular-nums">{actualTotal}h</p>
                 </div>
                 <div>
-                  <p className="text-[13px] text-[var(--label-secondary)]">Delta</p>
+                  <p className="text-[13px] text-[var(--label-secondary)]">Difference</p>
                   <p className="mt-1 text-[22px] font-semibold">
                     <Delta planned={plannedTotal} actual={actualTotal} size="sm" />
                   </p>
@@ -95,10 +105,10 @@ export function ReviewView({ store }: { store: AppStore }) {
               {(highlights.over || highlights.under) && (
                 <div className="mt-4 space-y-1 text-[14px] text-[var(--label-secondary)]">
                   {highlights.over && (
-                    <p>Most over: {highlights.over.name} (+{highlights.over.delta}h)</p>
+                    <p>Furthest over plan: {highlights.over.name} (+{highlights.over.delta}h)</p>
                   )}
                   {highlights.under && (
-                    <p>Most under: {highlights.under.name} ({highlights.under.delta}h)</p>
+                    <p>Furthest under plan: {highlights.under.name} ({highlights.under.delta}h)</p>
                   )}
                 </div>
               )}
@@ -125,7 +135,7 @@ export function ReviewView({ store }: { store: AppStore }) {
                       {interest.name}
                     </span>
                     <span className="text-[13px] tabular-nums text-[var(--label-secondary)]">
-                      {planned}h → {actual}h
+                      {actual}h of {planned}h
                     </span>
                     <Delta planned={planned} actual={actual} />
                   </CardRow>
@@ -135,13 +145,16 @@ export function ReviewView({ store }: { store: AppStore }) {
           </div>
 
           <div>
-            <div className="mb-2 flex items-center justify-between px-1">
-              <SectionLabel>Trends</SectionLabel>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+              <SectionLabel>
+                Average of {trends[0].loggedWeeks} logged {trends[0].loggedWeeks === 1 ? 'week' : 'weeks'}
+              </SectionLabel>
               <div className="flex gap-1 rounded-lg bg-[var(--fill-secondary)] p-0.5">
                 {([4, 8, 12] as const).map((n) => (
                   <button
                     key={n}
                     type="button"
+                    aria-pressed={trendWeeks === n}
                     onClick={() => setTrendWeeks(n)}
                     className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors ${
                       trendWeeks === n
@@ -149,7 +162,7 @@ export function ReviewView({ store }: { store: AppStore }) {
                         : 'text-[var(--label-secondary)]'
                     }`}
                   >
-                    {n}w
+                    {n} weeks
                   </button>
                 ))}
               </div>
@@ -171,12 +184,12 @@ export function ReviewView({ store }: { store: AppStore }) {
                         </span>
                         {row.chronicUnder && (
                           <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent)]">
-                            under plan
+                            often under plan
                           </span>
                         )}
                       </div>
                       <p className="mt-0.5 text-[13px] tabular-nums text-[var(--label-secondary)]">
-                        avg {row.avgPlanned}h plan · {row.avgActual}h actual
+                        {row.avgActual}h of {row.avgPlanned}h a week
                       </p>
                     </div>
                     <Sparkline values={row.weeklyActuals} color={row.color} />

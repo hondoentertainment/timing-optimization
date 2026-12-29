@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { TOTAL_WEEKLY_HOURS } from '../types'
 import type { AppStore } from '../hooks/useAppStore'
 import { formatWeekLabel } from '../utils/week'
@@ -16,20 +16,22 @@ export function PlanView({ store }: { store: AppStore }) {
     currentWeek,
     setCurrentWeek,
     goToCurrentWeek,
-    discretionaryHours,
+    freeHours,
     weekData,
     plannedTotal,
     setPlanned,
     addInterest,
-    duplicatePlanFromPreviousWeek,
-    replanFromActuals,
-    distributeRemaining,
+    copyLastPlan,
+    planFromHistory,
+    planFromGoals,
+    splitOpenHours,
   } = store
 
   const [showAdd, setShowAdd] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const remaining = discretionaryHours - plannedTotal
+  const remaining = freeHours - plannedTotal
   const isBalanced = remaining === 0
 
   const segments = [
@@ -47,7 +49,15 @@ export function PlanView({ store }: { store: AppStore }) {
 
   function notify(msg: string) {
     setToast(msg)
-    setTimeout(() => setToast(null), 2200)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 5000)
+  }
+
+  function handleGoals() {
+    const result = planFromGoals()
+    if (!result) notify('Set a weekly goal for an interest first.')
+    else if (result.shrunk) notify('Your goals need more time than you have, so each was cut by the same share.')
+    else notify('Planned your weekly goals.')
   }
 
   return (
@@ -65,21 +75,26 @@ export function PlanView({ store }: { store: AppStore }) {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => notify(duplicatePlanFromPreviousWeek() ? 'Copied last week\'s plan' : 'No plan to copy')}>
-          Copy last week
+        <Button size="sm" onClick={() => notify(copyLastPlan() ? 'Copied last week’s plan.' : 'Last week has no plan to copy.')}>
+          Copy last week’s plan
         </Button>
-        <Button size="sm" onClick={() => notify(replanFromActuals('lastWeek') ? 'Plan set from last week\'s actuals' : 'No actuals to use')}>
-          From last actuals
+        <Button size="sm" onClick={() => notify(planFromHistory(1) ? 'Planned the hours you logged last week.' : 'Nothing was logged last week.')}>
+          Use last week’s logged hours
         </Button>
-        <Button size="sm" onClick={() => notify(replanFromActuals('fourWeekAvg') ? 'Plan set from 4-week average' : 'Not enough history')}>
-          From 4-wk average
+        <Button size="sm" onClick={() => notify(planFromHistory(4) ? 'Planned your average over the logged weeks.' : 'Nothing was logged in the last 4 weeks.')}>
+          Use my 4-week average
+        </Button>
+        <Button size="sm" onClick={handleGoals}>
+          Use my goals
         </Button>
         {remaining > 0 && state.interests.length > 0 && (
-          <Button size="sm" onClick={distributeRemaining}>
-            Split {remaining}h evenly
+          <Button size="sm" onClick={splitOpenHours}>
+            Share out the {remaining}h left
           </Button>
         )}
-        {toast && <span className="text-[13px] text-[var(--label-secondary)]">{toast}</span>}
+        <span role="status" className="text-[13px] text-[var(--label-secondary)]">
+          {toast}
+        </span>
       </div>
 
       <Card className="p-5">
@@ -87,7 +102,7 @@ export function PlanView({ store }: { store: AppStore }) {
       </Card>
 
       <div>
-        <SectionLabel>Fixed blocks</SectionLabel>
+        <SectionLabel>Already taken</SectionLabel>
         <Card className="mt-2 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3.5">
             <span className="text-[15px] text-[var(--label)]">Sleep</span>
@@ -110,21 +125,25 @@ export function PlanView({ store }: { store: AppStore }) {
           <SectionLabel>Interests</SectionLabel>
           <span
             className={`text-[13px] font-medium tabular-nums ${
-              isBalanced ? 'text-[var(--success)]' : 'text-[var(--label)]'
+              isBalanced
+                ? 'text-[var(--success)]'
+                : remaining < 0
+                  ? 'text-[var(--danger)]'
+                  : 'text-[var(--label)]'
             }`}
           >
             {isBalanced
-              ? 'Balanced'
+              ? 'All planned'
               : remaining > 0
-                ? `${remaining}h open`
-                : `${Math.abs(remaining)}h over`}
+                ? `${remaining}h left`
+                : `${Math.abs(remaining)}h too much`}
           </span>
         </div>
 
         {state.interests.length === 0 ? (
           <Card className="p-5">
             <p className="mb-4 text-[15px] text-[var(--label-secondary)]">
-              Add interests to allocate your {discretionaryHours} discretionary hours.
+              Add what you want your {freeHours} free hours to go to.
             </p>
             <AddInterestPanel existingNames={[]} onAdd={addInterest} autoFocus={false} />
           </Card>
@@ -144,7 +163,7 @@ export function PlanView({ store }: { store: AppStore }) {
                         {interest.name}
                       </span>
                       {interest.goalHours ? (
-                        <span className="text-[13px] text-[var(--label-tertiary)]">
+                        <span className="text-[13px] shrink-0 text-[var(--label-secondary)]">
                           goal {interest.goalHours}h
                         </span>
                       ) : null}
@@ -153,8 +172,9 @@ export function PlanView({ store }: { store: AppStore }) {
                   <HourSlider
                     value={hours}
                     onChange={(h) => setPlanned(interest.id, h)}
-                    max={discretionaryHours}
+                    max={freeHours}
                     color={interest.color}
+                    label={`Planned hours for ${interest.name}`}
                   />
                 </div>
               )
@@ -185,7 +205,7 @@ export function PlanView({ store }: { store: AppStore }) {
         )}
 
         <p className="mt-4 px-1 text-[13px] tabular-nums text-[var(--label-secondary)]">
-          {plannedTotal} / {discretionaryHours}h discretionary
+          {plannedTotal}h planned of {freeHours}h free
         </p>
       </div>
     </div>

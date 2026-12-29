@@ -1,73 +1,39 @@
-# React + TypeScript + Vite
+# 168: weekly time planner
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A week has 168 hours. This app takes out sleep and work, helps you plan what is left, and shows where the time really went. It runs entirely in the browser: no account, no server, and your data stays on your device.
 
-Currently, two official plugins are available:
+## What it does
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Plan** the free hours of a week across your interests. Start from last week's plan, from what you really logged, or from weekly goals. Goals that do not fit are cut by the same share.
+- **Track** hours with a timer or by hand. A timer keeps running when you close the page, and its time is added to the week it started in, to the nearest quarter hour.
+- **Review** how closely the week followed its plan, and which interests keep getting less time than you planned. Weeks with nothing logged are left out of averages.
+- **Back up** everything to a file, and restore it on another device.
 
-## React Compiler
+Weeks start on Monday.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Run it
 
-## Expanding the ESLint configuration
+Needs Node 22.12 or newer.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev      # development server
+npm test         # unit tests
+npm run lint
+npm run build    # type check and production build, in dist/
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+`dist/` is a static site that any web host can serve.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## How the code is arranged
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+| Path | Holds |
+| --- | --- |
+| `src/state.ts` | Every change to the data, as plain functions |
+| `src/storage.ts` | Saving, loading, and checking backups |
+| `src/utils/summary.ts` | Plan match, averages, and the notes on Overview |
+| `src/utils/week.ts` | Week and date helpers, in local time |
+| `src/hooks/useAppStore.ts` | Connects the above to React |
+| `src/components/` | One file per screen; shared parts in `ui/` |
+
+Data is stored under the `timing-optimization` key in `localStorage`. Clearing the browser's site data deletes it, so keep a backup.
