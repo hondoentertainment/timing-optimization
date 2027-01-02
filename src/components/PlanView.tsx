@@ -3,6 +3,7 @@ import { TOTAL_WEEKLY_HOURS } from '../types'
 import type { AppStore } from '../hooks/useAppStore'
 import { formatWeekLabel } from '../utils/week'
 import { AddInterestPanel } from './AddInterestPanel'
+import { CalendarImport } from './CalendarImport'
 import { ProgressBar } from './ProgressBar'
 import { WeekSelector } from './WeekSelector'
 import { Button } from './ui/Button'
@@ -100,6 +101,8 @@ export function PlanView({ store }: { store: AppStore }) {
       <Card className="p-5">
         <ProgressBar segments={segments} total={TOTAL_WEEKLY_HOURS} />
       </Card>
+
+      {state.interests.length > 0 && <CalendarImport store={store} kind="planned" />}
 
       <div>
         <SectionLabel>Already taken</SectionLabel>

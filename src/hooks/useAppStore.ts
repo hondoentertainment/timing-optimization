@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { EventGroup } from '../calendarGroups'
+import { applyCalendar } from '../calendarGroups'
 import * as changes from '../state'
 import { loadState, saveState, STORAGE_KEY } from '../storage'
 import type { AppState, Interest, Settings } from '../types'
@@ -89,6 +91,12 @@ export function useAppStore() {
       return result
     },
     splitOpenHours: () => applyIfChanged(changes.splitOpenHours(latest.current, currentWeek)),
+
+    applyCalendar: (
+      kind: 'planned' | 'actual',
+      groups: EventGroup[],
+      choices: Record<string, string>,
+    ) => apply(applyCalendar(latest.current, currentWeek, kind, groups, choices)),
 
     startTimer: (id: string) => apply(changes.startTimer(latest.current, id, Date.now())),
     stopTimer() {

@@ -16,12 +16,16 @@ export interface WeekData {
   planned: Record<string, number>
   actual: Record<string, number>
   notes?: string
+  /** The share of the hours above that came from a calendar file. */
+  fromCalendar?: { planned?: Record<string, number>; actual?: Record<string, number> }
 }
 
 export interface AppState {
   settings: Settings
   interests: Interest[]
   weeks: Record<string, WeekData>
+  /** Event name to interest id, or '' to leave that event out. */
+  calendarRules?: Record<string, string>
   /** The interest being timed now, if any. */
   timer?: { interestId: string; startedAt: number }
 }
