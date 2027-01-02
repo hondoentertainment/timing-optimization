@@ -23,6 +23,14 @@ export function formatWeekLabel(weekStart: string): string {
   return `${fmt(start)} – ${fmt(end)}`
 }
 
+/** The first moment of a week and of the next one, in local time. */
+export function weekBounds(weekStart: string): { start: Date; end: Date } {
+  return {
+    start: new Date(weekStart + 'T00:00:00'),
+    end: new Date(shiftWeek(weekStart, 1) + 'T00:00:00'),
+  }
+}
+
 export function shiftWeek(weekStart: string, delta: number): string {
   const d = new Date(weekStart + 'T12:00:00')
   d.setDate(d.getDate() + delta * 7)

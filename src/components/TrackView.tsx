@@ -1,6 +1,7 @@
 import type { AppStore } from '../hooks/useAppStore'
 import type { View } from '../types'
 import { formatWeekLabel, getWeekStart } from '../utils/week'
+import { CalendarImport } from './CalendarImport'
 import { Delta } from './Delta'
 import { HourSlider } from './ui/HourSlider'
 import { WeekSelector } from './WeekSelector'
@@ -101,6 +102,8 @@ export function TrackView({
               )
             })}
           </Card>
+
+          <CalendarImport store={store} kind="actual" />
 
           <Card className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[15px]">

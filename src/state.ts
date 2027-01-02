@@ -100,7 +100,17 @@ export function removeInterest(state: AppState, id: string): AppState {
     weeks: Object.fromEntries(
       Object.entries(state.weeks).map(([key, week]) => [
         key,
-        { ...week, planned: without(week.planned, id), actual: without(week.actual, id) },
+        {
+          ...week,
+          planned: without(week.planned, id),
+          actual: without(week.actual, id),
+          ...(week.fromCalendar && {
+            fromCalendar: {
+              planned: without(week.fromCalendar.planned ?? {}, id),
+              actual: without(week.fromCalendar.actual ?? {}, id),
+            },
+          }),
+        },
       ]),
     ),
     timer: state.timer?.interestId === id ? undefined : state.timer,
@@ -123,12 +133,23 @@ export function setNotes(state: AppState, weekStart: string, notes: string): App
   return withWeek(state, weekStart, { notes })
 }
 
+/** Replaces the whole plan, so none of it comes from a calendar any more. */
+function withNewPlan(state: AppState, weekStart: string, planned: Record<string, number>) {
+  const { fromCalendar } = getWeek(state, weekStart)
+  return withWeek(state, weekStart, {
+    planned,
+    ...(fromCalendar && { fromCalendar: { actual: fromCalendar.actual } }),
+  })
+}
+
 export function copyLastPlan(state: AppState, weekStart: string): AppState | null {
   const last = getWeek(state, shiftWeek(weekStart, -1)).planned
   if (sumHours(state, last) === 0) return null
-  return withWeek(state, weekStart, {
-    planned: Object.fromEntries(state.interests.map((i) => [i.id, last[i.id] ?? 0])),
-  })
+  return withNewPlan(
+    state,
+    weekStart,
+    Object.fromEntries(state.interests.map((i) => [i.id, last[i.id] ?? 0])),
+  )
 }
 
 /**
@@ -144,14 +165,16 @@ export function planFromHistory(
     .map((w) => getWeek(state, w).actual)
     .filter((actual) => sumHours(state, actual) > 0)
   if (logged.length === 0) return null
-  return withWeek(state, weekStart, {
-    planned: Object.fromEntries(
+  return withNewPlan(
+    state,
+    weekStart,
+    Object.fromEntries(
       state.interests.map((i) => [
         i.id,
         roundHalf(logged.reduce((sum, a) => sum + (a[i.id] ?? 0), 0) / logged.length),
       ]),
     ),
-  })
+  )
 }
 
 /**

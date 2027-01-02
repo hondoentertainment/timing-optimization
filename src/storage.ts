@@ -81,9 +81,19 @@ function normalizeState(parsed: Record<string, unknown>): AppState {
           planned: toHoursMap(week.planned),
           actual: toHoursMap(week.actual),
           notes: typeof week.notes === 'string' ? week.notes : '',
+          ...(isRecord(week.fromCalendar) && {
+            fromCalendar: {
+              planned: toHoursMap(week.fromCalendar.planned),
+              actual: toHoursMap(week.fromCalendar.actual),
+            },
+          }),
         },
       ]
     })
+
+  const rules = Object.entries(isRecord(parsed.calendarRules) ? parsed.calendarRules : {}).filter(
+    (rule): rule is [string, string] => typeof rule[1] === 'string',
+  )
 
   const timer = parsed.timer
   const timerIsValid =
@@ -98,13 +108,14 @@ function normalizeState(parsed: Record<string, unknown>): AppState {
     },
     interests: migrateInterestColors(interests),
     weeks: Object.fromEntries(weeks),
+    ...(rules.length > 0 && { calendarRules: Object.fromEntries(rules) }),
     ...(timerIsValid && { timer: timer as AppState['timer'] }),
   }
 }
 
 export function exportState(state: AppState): string {
   // A running timer belongs to this browser, not to the backup.
-  const data = { settings: state.settings, interests: state.interests, weeks: state.weeks }
+  const data = { settings: state.settings, interests: state.interests, weeks: state.weeks, calendarRules: state.calendarRules }
   return JSON.stringify(
     { version: EXPORT_VERSION, exportedAt: new Date().toISOString(), data },
     null,
